@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-fira), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink-950: #06101d;
+  --color-ink-900: #0b1a2e;
+  --color-ink-800: #13263f;
+  --color-ink-700: #233853;
+  --color-ink-600: #3a4d67;
+  --color-ink-500: #56677e;
+  --color-ink-400: #8593a6;
+  --color-ink-300: #b3bdcb;
+  --color-ink-200: #d7dde5;
+  --color-ink-100: #ebeff4;
+  --color-ink-50: #f5f7fa;
+
+  --color-accent-50: #fdeceb;
+  --color-accent-100: #f9d0cd;
+  --color-accent-500: #e8392f;
+  --color-accent-600: #d7261e;
+  --color-accent-700: #b11c16;
+
+  --color-ok-50: #e9f6ef;
+  --color-ok-600: #1f8a5b;
+  --color-ok-700: #17704a;
+  --color-info-50: #eaf1fa;
+  --color-info-600: #2563a8;
+  --color-warn-50: #fff6e6;
+  --color-warn-600: #b7791f;
+  --color-danger-50: #fdecec;
+  --color-danger-600: #c0392b;
+
+  --radius-card: 10px;
+  --shadow-card: 0 1px 2px rgb(11 26 46 / 0.05), 0 1px 1px rgb(11 26 46 / 0.03);
+  --shadow-lift: 0 10px 30px -12px rgb(11 26 46 / 0.25);
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-ink-50 text-ink-900;
+  }
+  ::selection {
+    @apply bg-accent-100;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent-600);
+    outline-offset: 2px;
+  }
+}
+
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1320px;
+  padding-inline: 1rem;
+  @media (width >= 64rem) {
+    padding-inline: 1.5rem;
+  }
+}
+
+@utility grid-lines {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

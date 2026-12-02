@@ -1,0 +1,486 @@
+// Auto Spares 24 — PostgreSQL schema (Prisma 6)
+// Run:  npm run db:up  →  npm run db:migrate  →  npm run db:seed
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum Role {
+  CUSTOMER
+  SELLER
+  ADMIN
+}
+
+enum SellerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum FuelType {
+  DIESEL
+  PETROL
+  HYBRID
+  ELECTRIC
+}
+
+enum Drivetrain {
+  FWD
+  RWD
+  AWD
+}
+
+enum Gearbox {
+  MANUAL
+  AUTOMATIC
+}
+
+enum ProductCondition {
+  NEW
+  USED
+  REFURBISHED
+  FOR_PARTS
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAYMENT_CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  RECEIVED
+  REFUNDED
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  HIDDEN
+}
+
+// ─────────────────────── Identity & access ───────────────────────
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String?
+  firstName    String
+  lastName     String
+  role         Role      @default(CUSTOMER)
+  emailVerified DateTime?
+  seller       Seller?
+  addresses    Address[]
+  cart         Cart?
+  wishlist     Wishlist?
+  orders       Order[]
+  reviews      Review[]
+  returns      Return[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Seller {
+  id          String         @id @default(cuid())
+  userId      String         @unique
+  user        User           @relation(fields: [userId], references: [id])
+  storeName   String
+  slug        String         @unique
+  status      SellerStatus   @default(PENDING)
+  ratingAvg   Decimal        @default(0) @db.Decimal(2, 1)
+  ratingCount Int            @default(0)
+  profile     SellerProfile?
+  products    Product[]
+  orders      Order[]
+  approvedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([status])
+}
+
+model SellerProfile {
+  id           String   @id @default(cuid())
+  sellerId     String   @unique
+  seller       Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  companyName  String
+  registrationNo String
+  vatNo        String?
+  phone        String?
+  city         String
+  country      String   @db.Char(2)
+  description  String?
+  logoUrl      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([country])
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName   String
+  phone      String
+  street     String
+  city       String
+  postalCode String
+  country    String   @db.Char(2)
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// ─────────────────────── Vehicle catalogue ───────────────────────
+
+model VehicleMake {
+  id        String         @id
+  name      String         @unique
+  slug      String         @unique
+  popular   Boolean        @default(false)
+  models    VehicleModel[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model VehicleModel {
+  id          String              @id
+  makeId      String
+  make        VehicleMake         @relation(fields: [makeId], references: [id])
+  name        String
+  slug        String
+  generations VehicleGeneration[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([makeId, slug])
+  @@index([makeId])
+}
+
+model VehicleGeneration {
+  id        String           @id
+  modelId   String
+  model     VehicleModel     @relation(fields: [modelId], references: [id])
+  code      String // "F30"
+  yearFrom  Int
+  yearTo    Int?
+  variants  VehicleVariant[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@unique([modelId, code])
+  @@index([modelId])
+}
+
+model VehicleVariant {
+  id              String                        @id
+  generationId    String
+  generation      VehicleGeneration             @relation(fields: [generationId], references: [id])
+  name            String // "320d xDrive"
+  slug            String
+  engineCode      String?
+  fuelType        FuelType
+  powerKw         Int
+  engineCc        Int
+  drivetrain      Drivetrain
+  compatibilities ProductVehicleCompatibility[]
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
+
+  @@unique([generationId, slug])
+  @@index([generationId])
+  @@index([engineCode])
+}
+
+// ─────────────────────── Product catalogue ───────────────────────
+
+model Category {
+  id        String     @id
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryTree")
+  name      String
+  slug      String     @unique
+  icon      String?
+  sortOrder Int        @default(0)
+  products  Product[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([parentId])
+}
+
+model Product {
+  id                   String                        @id @default(cuid())
+  sellerId             String
+  seller               Seller                        @relation(fields: [sellerId], references: [id])
+  categoryId           String
+  category             Category                      @relation(fields: [categoryId], references: [id])
+  title                String
+  slug                 String                        @unique
+  description          String
+  partNumber           String?
+  oemNumbers           String[]
+  partNumberNormalized String? // "11657810189" — spaces/dashes removed, for search
+  priceCents           Int
+  currency             String                        @default("EUR") @db.Char(3)
+  condition            ProductCondition
+  status               ProductStatus                 @default(DRAFT)
+  warrantyMonths       Int                           @default(0)
+  donorVariantId       String?
+  donorYear            Int?
+  donorMileageKm       Int?
+  donorGearbox         Gearbox?
+  donorColor           String?
+  views                Int                           @default(0)
+  images               ProductImage[]
+  inventory            Inventory?
+  compatibilities      ProductVehicleCompatibility[]
+  orderItems           OrderItem[]
+  cartItems            CartItem[]
+  wishlistItems        WishlistItem[]
+  reviews              Review[]
+  createdAt            DateTime                      @default(now())
+  updatedAt            DateTime                      @updatedAt
+
+  @@index([sellerId, status])
+  @@index([categoryId, status])
+  @@index([status, createdAt])
+  @@index([status, priceCents])
+  @@index([partNumberNormalized])
+}
+
+model ProductImage {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url        String
+  storageKey String // object storage key (R2 / S3) — never store the file itself
+  width      Int?
+  height     Int?
+  position   Int      @default(0)
+  isPrimary  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([productId, position])
+}
+
+model Inventory {
+  id        String   @id @default(cuid())
+  productId String   @unique
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int      @default(0)
+  reserved  Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+/// The heart of the marketplace: which product fits which vehicle variant.
+model ProductVehicleCompatibility {
+  productId String
+  variantId String
+  product   Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant   VehicleVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  note      String? // e.g. "automatic gearbox only"
+  createdAt DateTime       @default(now())
+
+  @@id([productId, variantId])
+  @@index([variantId, productId])
+}
+
+// ─────────────────────── Commerce ───────────────────────
+
+model Cart {
+  id        String     @id @default(cuid())
+  userId    String     @unique
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     CartItem[]
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int
+  createdAt DateTime @default(now())
+
+  @@unique([cartId, productId])
+}
+
+model Wishlist {
+  id     String         @id @default(cuid())
+  userId String         @unique
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items  WishlistItem[]
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  wishlistId String
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([wishlistId, productId])
+}
+
+/// One order per seller. A checkout with two sellers creates two orders linked to one Payment.
+model Order {
+  id              String      @id @default(cuid())
+  number          String      @unique
+  customerId      String
+  customer        User        @relation(fields: [customerId], references: [id])
+  sellerId        String
+  seller          Seller      @relation(fields: [sellerId], references: [id])
+  paymentId       String?
+  payment         Payment?    @relation(fields: [paymentId], references: [id])
+  status          OrderStatus @default(PENDING_PAYMENT)
+  subtotalCents   Int
+  shippingCents   Int
+  serviceFeeCents Int
+  taxCents        Int
+  totalCents      Int
+  currency        String      @default("EUR") @db.Char(3)
+  shippingAddress Json // snapshot at purchase time
+  deliveryMethod  String
+  idempotencyKey  String?
+  items           OrderItem[]
+  shipment        Shipment?
+  returns         Return[]
+  expiresAt       DateTime? // unpaid orders release reserved stock after this
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@unique([idempotencyKey, sellerId])
+  @@index([customerId, createdAt])
+  @@index([sellerId, status])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product @relation(fields: [productId], references: [id])
+  titleSnapshot  String // frozen at purchase time
+  partNumber     String?
+  unitPriceCents Int
+  quantity       Int
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  provider          String // "stripe" | "razorpay"
+  providerPaymentId String        @unique
+  status            PaymentStatus @default(PENDING)
+  amountCents       Int
+  currency          String        @db.Char(3)
+  idempotencyKey    String        @unique
+  orders            Order[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+}
+
+/// Stored for webhook de-duplication (idempotency).
+model WebhookEvent {
+  id          String   @id // provider event id
+  provider    String
+  type        String
+  processedAt DateTime @default(now())
+}
+
+model Shipment {
+  id             String    @id @default(cuid())
+  orderId        String    @unique
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  carrier        String?
+  trackingNumber String?
+  shippedAt      DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Return {
+  id          String       @id @default(cuid())
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id])
+  customerId  String
+  customer    User         @relation(fields: [customerId], references: [id])
+  reason      String
+  status      ReturnStatus @default(REQUESTED)
+  refundCents Int?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status])
+}
+
+model Review {
+  id         String       @id @default(cuid())
+  productId  String
+  product    Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User         @relation(fields: [authorId], references: [id])
+  rating     Int // 1–5
+  comment    String?
+  status     ReviewStatus @default(PENDING)
+  createdAt  DateTime     @default(now())
+
+  @@unique([productId, authorId])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String // "seller.approve", "vehicle.update", ...
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
