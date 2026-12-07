@@ -79,6 +79,43 @@ async function main() {
     create: { email: "customer@autospares24.com", passwordHash: customerHash, firstName: "Demo", lastName: "Customer", role: "CUSTOMER" },
   });
 
+  // A few past orders so the seller and admin order screens have something to show.
+  // Only created once (skipped when the demo customer already has orders).
+  const customer = await prisma.user.findUniqueOrThrow({ where: { email: "customer@autospares24.com" } });
+  if ((await prisma.order.count({ where: { customerId: customer.id } })) === 0) {
+    console.log("Seeding demo orders…");
+    const address = { fullName: "Demo Customer", email: customer.email, phone: "+37060000000", street: "Gedimino pr. 1", city: "Vilnius", postalCode: "01103", country: "LT" };
+    const northline = products.filter((p) => p.sellerId === "sl_northline").slice(0, 3);
+    const demo: { status: "PAYMENT_CONFIRMED" | "SHIPPED" | "DELIVERED"; daysAgo: number }[] = [
+      { status: "PAYMENT_CONFIRMED", daysAgo: 0 },
+      { status: "SHIPPED", daysAgo: 3 },
+      { status: "DELIVERED", daysAgo: 12 },
+    ];
+    for (const [i, p] of northline.entries()) {
+      const { status, daysAgo } = demo[i];
+      const createdAt = new Date(Date.now() - daysAgo * 86_400_000);
+      const shipping = 990;
+      const fee = Math.max(150, Math.round(p.priceCents * 0.025));
+      const total = p.priceCents + shipping + fee;
+      const payment = await prisma.payment.create({
+        data: { provider: "demo", providerPaymentId: `demo_seed_${i + 1}`, status: "SUCCEEDED", amountCents: total, currency: "EUR", idempotencyKey: `seed-order-${i + 1}`, createdAt },
+      });
+      await prisma.order.create({
+        data: {
+          number: `AS24-${createdAt.getFullYear()}-DEMO000${i + 1}`,
+          customerId: customer.id, sellerId: p.sellerId, paymentId: payment.id, status,
+          subtotalCents: p.priceCents, shippingCents: shipping, serviceFeeCents: fee,
+          taxCents: Math.round(total - total / 1.21), totalCents: total,
+          shippingAddress: address, deliveryMethod: "standard", idempotencyKey: `seed-order-${i + 1}`, createdAt,
+          items: { create: { productId: p.id, titleSnapshot: p.title, partNumber: p.partNumber, unitPriceCents: p.priceCents, quantity: 1 } },
+          ...(status !== "PAYMENT_CONFIRMED"
+            ? { shipment: { create: { carrier: "DPD", trackingNumber: `05809${String(1234567 + i)}`, shippedAt: new Date(createdAt.getTime() + 86_400_000), deliveredAt: status === "DELIVERED" ? new Date(createdAt.getTime() + 3 * 86_400_000) : null } } }
+            : {}),
+        },
+      });
+    }
+  }
+
   console.log("Demo logins:");
   console.log(`  admin@autospares24.com    / ${DEMO_PASSWORDS.admin}`);
   console.log(`  seller@autospares24.com   / ${DEMO_PASSWORDS.seller}`);

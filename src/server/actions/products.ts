@@ -58,9 +58,12 @@ export async function saveProduct(_prev: ProductFormState | undefined, formData:
 
   // Editing: the product must belong to this seller
   const existing = d.id
-    ? await prisma.product.findFirst({ where: { id: d.id, sellerId: seller.id }, include: { images: true } })
+    ? await prisma.product.findFirst({ where: { id: d.id, sellerId: seller.id }, include: { images: true, inventory: true } })
     : null;
   if (d.id && !existing) return { error: "Product not found in your store." };
+  // Units held by unpaid orders can't be removed from stock
+  const reserved = existing?.inventory?.reserved ?? 0;
+  if (d.stock < reserved) return { fields: { stock: `${reserved} unit${reserved === 1 ? " is" : "s are"} reserved in unpaid orders — stock can't be lower than that` } };
 
   // Photos: validate real file content, then store
   const files = formData.getAll("images").filter((f): f is File => f instanceof File && f.size > 0);

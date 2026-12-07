@@ -1,30 +1,44 @@
 import { NextResponse } from "next/server";
 import { checkoutSchema } from "@/lib/validation";
-import { quoteCart } from "@/server/pricing";
+import { getCurrentUser } from "@/server/auth/session";
+import { CheckoutError, demoPaymentsEnabled, placeOrders } from "@/server/orders";
 
-// Demo-mode checkout. Validates input and recalculates the order on the server.
-// TODO (Stage 4): inside a Prisma transaction — reserve stock, create one Order
-// per seller with frozen prices, create a Payment and a gateway PaymentIntent.
-// Orders become PAID only via the signed payment webhook (/api/payments/webhook).
-const seen = new Map<string, string>(); // idempotencyKey → order number (in-memory demo)
+// Checkout: creates real orders in PostgreSQL.
+// Stock is reserved and one order per seller is created inside one transaction
+// (src/server/orders.ts). Orders stay "Pending payment" until the payment is
+// confirmed — by the payment provider's signed webhook once a gateway is connected,
+// or by the test payment (/api/payments/demo) during development.
+
+const err = (code: string, message: string, status: number, fields?: unknown) =>
+  NextResponse.json({ error: { code, message, ...(fields ? { fields } : {}) } }, { status });
 
 export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return err("UNAUTHORIZED", "Please sign in to place your order.", 401);
+
   const body = await req.json().catch(() => null);
   const parsed = checkoutSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: { code: "VALIDATION", message: "Please check the form", fields: parsed.error.flatten().fieldErrors } }, { status: 400 });
-  }
-  const { items, delivery, idempotencyKey } = parsed.data;
-  const existing = seen.get(idempotencyKey);
-  if (existing) return NextResponse.json({ orderNumber: existing, demo: true });
+  if (!parsed.success) return err("VALIDATION", "Please check the form", 400, parsed.error.flatten().fieldErrors);
 
-  const quote = await quoteCart(items, delivery);
-  if (quote.lines.some((l) => l.issue)) {
-    return NextResponse.json({ error: { code: "STOCK_CHANGED", message: "Some items changed in price or stock. Please review your cart." } }, { status: 409 });
+  try {
+    const result = await placeOrders({
+      customerId: user.id,
+      customerSellerId: user.seller?.id,
+      ...parsed.data,
+    });
+    return NextResponse.json(
+      {
+        paymentId: result.paymentId,
+        total: result.totalCents,
+        orders: result.orders.map((o) => ({ number: o.number, total: o.totalCents, storeName: o.storeName })),
+        orderNumber: result.orders[0]?.number,
+        demoPayment: demoPaymentsEnabled(),
+      },
+      { status: result.replay ? 200 : 201 },
+    );
+  } catch (e) {
+    if (e instanceof CheckoutError) return err(e.code, e.message, e.status);
+    console.error("checkout failed", e);
+    return err("SERVER", "We couldn't place your order. Please try again.", 500);
   }
-  if (quote.subtotal === 0) return NextResponse.json({ error: { code: "EMPTY", message: "Your cart is empty" } }, { status: 400 });
-
-  const orderNumber = `AS24-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
-  seen.set(idempotencyKey, orderNumber);
-  return NextResponse.json({ orderNumber, total: quote.total, demo: true }, { status: 201 });
 }
