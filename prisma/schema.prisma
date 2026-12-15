@@ -440,16 +440,18 @@ model Shipment {
 }
 
 model Return {
-  id          String       @id @default(cuid())
-  orderId     String
-  order       Order        @relation(fields: [orderId], references: [id])
-  customerId  String
-  customer    User         @relation(fields: [customerId], references: [id])
-  reason      String
-  status      ReturnStatus @default(REQUESTED)
-  refundCents Int?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id             String       @id @default(cuid())
+  orderId        String
+  order          Order        @relation(fields: [orderId], references: [id])
+  customerId     String
+  customer       User         @relation(fields: [customerId], references: [id])
+  reason         String
+  details        String       @default("")
+  resolutionNote String?
+  status         ReturnStatus @default(REQUESTED)
+  refundCents    Int?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   @@index([status])
 }
