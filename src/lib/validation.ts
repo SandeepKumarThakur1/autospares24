@@ -96,3 +96,27 @@ export const productSchema = z.object({
   keepImageIds: z.array(z.string().max(40)).max(12),
   primary: z.string().max(60).optional(),
 });
+
+// ── Returns ────────────────────────────────────────
+
+export const returnRequestSchema = z.object({
+  orderId: z.string().min(1).max(40),
+  orderItemId: z.string().min(1).max(40).optional(),
+  qty: z.preprocess(
+    (v) => (v === "" || v == null ? 1 : Number(v)),
+    z.number({ error: "Enter a quantity" }).int("Whole number").min(1, "At least 1").max(20),
+  ),
+  reason: z.enum(["DAMAGED", "WRONG_PART", "NOT_AS_DESCRIBED", "NOT_NEEDED", "OTHER"], {
+    error: "Select a reason",
+  }),
+  details: z.string().trim().max(1000).optional(),
+});
+
+export const returnDecisionSchema = z.object({
+  returnId: z.string().min(1).max(40),
+  decision: z.enum(["APPROVED", "REJECTED"], { error: "Select approve or reject" }),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export type ReturnRequestInput = z.infer<typeof returnRequestSchema>;
+export type ReturnDecisionInput = z.infer<typeof returnDecisionSchema>;
