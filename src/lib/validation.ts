@@ -100,21 +100,21 @@ export const productSchema = z.object({
 // ── Returns ────────────────────────────────────────
 
 export const returnRequestSchema = z.object({
-  orderId: z.string().min(1).max(40),
-  orderItemId: z.string().min(1).max(40).optional(),
-  qty: z.preprocess(
-    (v) => (v === "" || v == null ? 1 : Number(v)),
-    z.number({ error: "Enter a quantity" }).int("Whole number").min(1, "At least 1").max(20),
-  ),
-  reason: z.enum(["DAMAGED", "WRONG_PART", "NOT_AS_DESCRIBED", "NOT_NEEDED", "OTHER"], {
-    error: "Select a reason",
-  }),
-  details: z.string().trim().max(1000).optional(),
+  number: z.string().trim().min(1, "Missing order number").max(40),
+  reason: z.string().trim().min(2, "Select a reason").max(200),
+  details: z.string().trim().max(1000).default(""),
 });
+
+const checkbox = z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
 
 export const returnDecisionSchema = z.object({
   returnId: z.string().min(1).max(40),
-  decision: z.enum(["APPROVED", "REJECTED"], { error: "Select approve or reject" }),
+  action: z.string().trim().min(1, "Choose an action").max(40),
+  restock: checkbox,
+  refund: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : Math.round(Number(String(v).replace(",", ".")) * 100)),
+    z.number({ error: "Enter a refund amount like 120 or 120.50" }).int().min(0).max(100_000_000).optional(),
+  ),
   note: z.string().trim().max(1000).optional(),
 });
 
