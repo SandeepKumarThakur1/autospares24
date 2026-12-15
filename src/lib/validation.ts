@@ -105,12 +105,10 @@ export const returnRequestSchema = z.object({
   details: z.string().trim().max(1000).default(""),
 });
 
-const checkbox = z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean());
-
 export const returnDecisionSchema = z.object({
   returnId: z.string().min(1).max(40),
-  action: z.string().trim().min(1, "Choose an action").max(40),
-  restock: checkbox,
+  action: z.enum(["approve", "reject", "receive", "refund"], { error: "Choose an action" }),
+  restock: z.string().optional(),
   refund: z.preprocess(
     (v) => (v === "" || v == null ? undefined : Math.round(Number(String(v).replace(",", ".")) * 100)),
     z.number({ error: "Enter a refund amount like 120 or 120.50" }).int().min(0).max(100_000_000).optional(),
