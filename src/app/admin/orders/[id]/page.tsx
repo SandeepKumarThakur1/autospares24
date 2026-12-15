@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PageTitle } from "@/components/dashboard/shell";
-import { OrderDetail } from "@/components/orders/order-detail";
-import { AdminCancelOrder } from "@/components/orders/order-actions";
+import { OrderDetail, ReturnSummary } from "@/components/orders/order-detail";
+import { AdminCancelOrder, ReturnDecision } from "@/components/orders/order-actions";
 import { adminOrder } from "@/server/orders";
 import { prisma } from "@/server/db";
 import { formatDate } from "@/components/orders/order-detail";
@@ -27,6 +27,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         sub={`Payment: ${order.payment ? `${order.payment.status.toLowerCase()} (${order.payment.provider})` : "—"}`}
         action={order.status === "PENDING_PAYMENT" ? <AdminCancelOrder orderId={order.id} /> : undefined}
       />
+      {order.ret && (
+        <div className="mb-6">
+          <ReturnSummary ret={order.ret}>
+            <ReturnDecision returnId={order.ret.id} status={order.ret.status} isAdmin orderTotalCents={order.totalCents} />
+          </ReturnSummary>
+        </div>
+      )}
       <OrderDetail order={order} productLinks={false} showCustomer />
       <section className="mt-6 rounded-[var(--radius-card)] bg-white p-5 ring-1 ring-ink-200">
         <h2 className="font-bold text-ink-900">History</h2>

@@ -1,30 +1,31 @@
 import {
-  Armchair, Car, CarFront, CircleDot, Cog, Cpu, Disc3, DoorOpen, Fan, Fuel, Gauge, Lightbulb, Radio, Settings2, ShieldCheck, Wrench, Zap,
-  type LucideIcon,
-} from "lucide-react";
+  Car, CarProfile, Cpu, Disc, Door, Engine, Fan, GasPump, Gauge, Gear, Lightbulb, Lightning, Radio, Seat,
+  ShieldWarning, SteeringWheel, Tire, Wrench,
+} from "@phosphor-icons/react/dist/ssr";
+import type { LucideIcon } from "@/components/icons";
 
 const map: Record<string, LucideIcon> = {
-  engine: Cog,
+  engine: Engine,
   turbo: Fan,
   ecu: Cpu,
-  fuel: Fuel,
-  gearbox: Settings2,
-  body: CarFront,
-  door: DoorOpen,
+  fuel: GasPump,
+  gearbox: Gear,
+  body: CarProfile,
+  door: Door,
   mirror: Car,
-  electrical: Zap,
-  abs: ShieldCheck,
+  electrical: Lightning,
+  abs: ShieldWarning,
   gauge: Gauge,
   suspension: Wrench,
-  brakes: Disc3,
-  interior: Armchair,
-  steering: CircleDot,
+  brakes: Disc,
+  interior: Seat,
+  steering: SteeringWheel,
   radio: Radio,
   lighting: Lightbulb,
-  wheel: CircleDot,
+  wheel: Tire,
 };
 
 export function CategoryIcon({ icon, className }: { icon: string; className?: string }) {
-  const Icon = map[icon] ?? Cog;
-  return <Icon className={className} strokeWidth={1.5} aria-hidden />;
+  const Icon = map[icon] ?? Engine;
+  return <Icon className={className} weight="duotone" aria-hidden />;
 }

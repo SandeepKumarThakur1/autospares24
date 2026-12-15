@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Heart, ShoppingCart, User } from "lucide-react";
+import { Heart, ShoppingCart, User } from "@/components/icons";
 import { useStore } from "@/components/cart/store-provider";
 
 function Count({ n }: { n: number }) {

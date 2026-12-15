@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PackageSearch } from "lucide-react";
+import { PackageSearch } from "@/components/icons";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -31,7 +31,7 @@ export function PartRequestForm({ defaultQuery, vehicle }: { defaultQuery?: stri
   return (
     <form onSubmit={submit} className="rounded-[var(--radius-card)] bg-white p-6 ring-1 ring-ink-200">
       <div className="flex items-start gap-4">
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-700"><PackageSearch className="size-6" /></span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-50 text-accent-700"><PackageSearch className="size-6" /></span>
         <div>
           <h3 className="text-lg font-bold text-ink-900">Can’t find it? Ask the sellers</h3>
           <p className="text-sm text-ink-500">Describe the part and sellers with matching stock will contact you — usually within a few hours.</p>

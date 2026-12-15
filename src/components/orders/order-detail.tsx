@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Check, Package, Truck } from "lucide-react";
-import { OrderStatusBadge } from "@/components/dashboard/status-badge";
+import { Check, Package, Truck, Undo2 } from "lucide-react";
+import { OrderStatusBadge, ReturnStatusBadge } from "@/components/dashboard/status-badge";
 import { ProductPhoto } from "@/components/product/product-photo";
 import { formatPrice } from "@/lib/money";
 import { deliveryLabel, type OrderStatus } from "@/lib/orders";
@@ -111,3 +111,31 @@ export function itemsLabel(order: Pick<OrderView, "items">) {
   if (!first) return "";
   return rest.length ? `${first.title} + ${rest.length} more` : first.quantity > 1 ? `${first.quantity} × ${first.title}` : first.title;
 }
+
+/** The return of an order: reason, details, reply and refund. `children` = action buttons. */
+export function ReturnSummary({ ret, children }: { ret: NonNullable<OrderView["ret"]>; children?: React.ReactNode }) {
+  return (
+    <section className="rounded-[var(--radius-card)] bg-white p-5 ring-1 ring-ink-200">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-bold text-ink-900"><Undo2 className="size-4 text-accent-600" /> Return</h2>
+        <ReturnStatusBadge status={ret.status} />
+      </div>
+      <dl className="mt-3 space-y-2 text-sm">
+        <div><dt className="text-ink-500">Requested {formatDate(ret.createdAt)}</dt><dd className="font-medium text-ink-900">{ret.reason}</dd></div>
+        {ret.details && <div><dt className="text-ink-500">Customer&apos;s description</dt><dd className="whitespace-pre-line text-ink-900">{ret.details}</dd></div>}
+        {ret.resolutionNote && <div><dt className="text-ink-500">Reply</dt><dd className="whitespace-pre-line text-ink-900">{ret.resolutionNote}</dd></div>}
+        {ret.refundCents != null && <div><dt className="text-ink-500">Refunded</dt><dd className="font-semibold text-ink-900">{formatPrice(ret.refundCents)}</dd></div>}
+      </dl>
+      {children && <div className="mt-4 border-t border-ink-100 pt-4">{children}</div>}
+    </section>
+  );
+}
+
+/** What the customer should do next, in plain words. */
+export const returnNextStep: Record<string, string> = {
+  REQUESTED: "The seller is reviewing your request.",
+  APPROVED: "Your return is approved. Send the part back to the seller (see the reply above), then the seller confirms when it arrives.",
+  REJECTED: "The seller rejected this return. If you disagree, contact support@autospares24.com with the order number.",
+  RECEIVED: "The seller received the part. Your refund is being processed.",
+  REFUNDED: "Your refund has been issued. It can take a few working days to show on your account.",
+};

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeCheck, Minus, Plus, ShoppingCart, Trash2, Heart, TriangleAlert } from "lucide-react";
+import { BadgeCheck, Minus, Plus, ShoppingCart, Trash2, Heart, TriangleAlert } from "@/components/icons";
 import { useStore } from "@/components/cart/store-provider";
 import { useQuote } from "@/components/cart/use-quote";
 import { OrderSummary } from "@/components/cart/order-summary";

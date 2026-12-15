@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { quoteCart, VAT_RATE, type DeliveryMethod } from "./pricing";
-import { PAYMENT_WINDOW_MINUTES, fulfilmentSteps, type FulfilmentAction, type OrderStatus } from "@/lib/orders";
+import { PAYMENT_WINDOW_MINUTES, fulfilmentSteps, type FulfilmentAction, type OrderStatus, type ReturnStatus } from "@/lib/orders";
 import type { Address } from "@/lib/validation";
 
 // Orders, stock reservation and payment confirmation.
@@ -287,6 +287,7 @@ const orderInclude = {
   customer: { select: { firstName: true, lastName: true, email: true } },
   shipment: true,
   payment: { select: { id: true, status: true, provider: true } },
+  returns: { orderBy: { createdAt: "desc" }, take: 1 },
 } satisfies Prisma.OrderInclude;
 
 type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -318,6 +319,9 @@ function toOrder(o: OrderRow) {
     seller: o.seller,
     customer: { name: `${o.customer.firstName} ${o.customer.lastName}`, email: o.customer.email },
     payment: o.payment,
+    ret: o.returns[0]
+      ? { id: o.returns[0].id, status: o.returns[0].status as ReturnStatus, reason: o.returns[0].reason, details: o.returns[0].details, resolutionNote: o.returns[0].resolutionNote, refundCents: o.returns[0].refundCents, createdAt: o.returns[0].createdAt, updatedAt: o.returns[0].updatedAt }
+      : null,
     shipment: o.shipment ? { carrier: o.shipment.carrier, trackingNumber: o.shipment.trackingNumber, shippedAt: o.shipment.shippedAt, deliveredAt: o.shipment.deliveredAt } : null,
     items: o.items.map((i) => ({
       id: i.id,
@@ -376,6 +380,19 @@ export async function allOrders({ status, q, take = 200 }: { status?: OrderStatu
     take,
   });
   return rows.map(toOrder);
+}
+
+/** Orders that have a return, newest return first — for the seller (sellerId) or admin (no sellerId). */
+export async function ordersWithReturns({ sellerId, status }: { sellerId?: string; status?: ReturnStatus } = {}) {
+  const returns = await prisma.return.findMany({
+    where: { ...(status ? { status } : {}), ...(sellerId ? { order: { sellerId } } : {}) },
+    orderBy: { createdAt: "desc" },
+    select: { orderId: true },
+    take: 200,
+  });
+  const ids = [...new Set(returns.map((r) => r.orderId))];
+  const rows = await prisma.order.findMany({ where: { id: { in: ids } }, include: orderInclude });
+  return ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is OrderRow => !!r).map(toOrder);
 }
 
 export async function adminOrder(orderId: string) {

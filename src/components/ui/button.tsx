@@ -5,7 +5,7 @@ type Variant = "primary" | "dark" | "outline" | "ghost" | "subtle";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap";
+  "inline-flex items-center justify-center gap-2 rounded-md font-semibold tracking-[0.02em] transition-colors disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap";
 const variants: Record<Variant, string> = {
   primary: "bg-accent-600 text-white hover:bg-accent-700",
   dark: "bg-ink-900 text-white hover:bg-ink-800",

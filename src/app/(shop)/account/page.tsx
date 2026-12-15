@@ -1,14 +1,11 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Car, Heart, LogOut, Package, ShieldCheck, Store, User } from "lucide-react";
+import { Car, Heart, LogOut, Package, ShieldCheck, Store, User } from "@/components/icons";
 import { requireUser } from "@/server/auth/session";
 import { getCurrentVehicle } from "@/server/current-vehicle";
 import { logout } from "@/server/actions/auth";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { OrderStatusBadge } from "@/components/dashboard/status-badge";
-import { customerOrders } from "@/server/orders";
-import { formatPrice } from "@/lib/money";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -16,8 +13,7 @@ const roleLabel = { CUSTOMER: "Customer", SELLER: "Seller", ADMIN: "Administrato
 
 export default async function AccountPage() {
   const user = await requireUser("/account");
-  const [vehicle, orders] = await Promise.all([getCurrentVehicle(), customerOrders(user.id)]);
-  const recent = orders.slice(0, 3);
+  const vehicle = await getCurrentVehicle();
 
   return (
     <div className="container-page py-8">
@@ -77,25 +73,7 @@ export default async function AccountPage() {
 
         <section className="rounded-[var(--radius-card)] bg-white p-5 ring-1 ring-ink-200 md:col-span-2 lg:col-span-3">
           <h2 className="flex items-center gap-2 font-bold text-ink-900"><Package className="size-4 text-accent-600" /> My orders</h2>
-          {recent.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-500">You haven&apos;t ordered anything yet. <Link href="/parts" className="font-semibold text-info-600 hover:underline">Browse parts →</Link></p>
-          ) : (
-            <>
-              <ul className="mt-3 divide-y divide-ink-100 text-sm">
-                {recent.map((o) => (
-                  <li key={o.id}>
-                    <Link href={`/account/orders/${o.number}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:bg-ink-50/60">
-                      <span className="font-mono font-semibold text-ink-900">{o.number}</span>
-                      <OrderStatusBadge status={o.status} />
-                      <span className="line-clamp-1 min-w-0 flex-1 text-ink-600">{o.items.map((i) => i.title).join(", ")}</span>
-                      <span className="font-semibold text-ink-900">{formatPrice(o.totalCents)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link href="/account/orders" className="mt-3 inline-block text-sm font-semibold text-info-600 hover:underline">All orders ({orders.length}) →</Link>
-            </>
-          )}
+          <p className="mt-3 text-sm text-ink-500">Order history, tracking and returns appear here once checkout saves real orders (next stage).</p>
         </section>
       </div>
     </div>

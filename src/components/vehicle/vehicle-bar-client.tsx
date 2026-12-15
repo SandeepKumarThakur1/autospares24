@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Car, X, Pencil } from "lucide-react";
+import { Car, X, Pencil } from "@/components/icons";
 import { clearVehicle } from "@/server/actions/vehicle";
 import { VehicleSelector } from "./vehicle-selector";
 

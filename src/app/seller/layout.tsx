@@ -1,4 +1,4 @@
-import { Boxes, ClipboardList, LayoutDashboard, Plus, Settings, Store, Warehouse } from "lucide-react";
+import { Boxes, ClipboardList, LayoutDashboard, Plus, Settings, Store, Warehouse } from "@/components/icons";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { Alert } from "@/components/ui/alert";
 import { requireSeller } from "@/server/auth/session";

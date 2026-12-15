@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import { PageTitle, DataTable } from "@/components/dashboard/shell";
 import { Badge } from "@/components/ui/badge";
 import { sellersForAdmin } from "@/server/dashboard";

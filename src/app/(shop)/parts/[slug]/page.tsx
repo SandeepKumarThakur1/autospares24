@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { BadgeCheck, CircleCheck, MapPin, MessageSquare, RotateCcw, ShieldCheck, Star, TriangleAlert, Truck, Undo2 } from "lucide-react";
+import { BadgeCheck, CircleCheck, MapPin, MessageSquare, RotateCcw, ShieldCheck, Star, TriangleAlert, Truck, Undo2 } from "@/components/icons";
 import { Gallery } from "@/components/product/gallery";
 import { AddToCartButton, WishlistButton } from "@/components/product/product-actions";
 import { ProductRow } from "@/components/product/product-card";

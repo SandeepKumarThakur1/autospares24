@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Bell, Car, MessageSquare, PackageCheck, Zap } from "lucide-react";
+import { ArrowLeft, Bell, Car, MessageSquare, PackageCheck, Zap } from "@/components/icons";
 import { Logo } from "@/components/layout/logo";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {

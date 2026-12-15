@@ -5,6 +5,8 @@ import { z } from "zod";
 import { prisma } from "@/server/db";
 import { assertRole, AuthError, getCurrentUser } from "@/server/auth/session";
 import { advanceOrder, cancelPayment, OrderError } from "@/server/orders";
+import { decideReturn, requestReturn } from "@/server/returns";
+import { returnDecisionSchema, returnRequestSchema } from "@/lib/validation";
 
 export interface OrderActionState {
   ok?: boolean;
@@ -83,5 +85,51 @@ export async function adminCancelOrder(_prev: OrderActionState | undefined, form
   await cancelPayment(order.paymentId, admin.id, "admin");
   revalidatePath("/admin/orders");
   revalidatePath(`/admin/orders/${orderId}`);
+  return { ok: true };
+}
+
+const firstErrors = (fe: Record<string, string[] | undefined>) => Object.fromEntries(Object.entries(fe).map(([k, v]) => [k, v?.[0]]));
+
+/** Customer asks to return a delivered order. */
+export async function requestMyReturn(_prev: OrderActionState | undefined, formData: FormData): Promise<OrderActionState> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Please sign in again" };
+  const parsed = returnRequestSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: "Please check the highlighted fields.", fields: firstErrors(parsed.error.flatten().fieldErrors) };
+  try {
+    await requestReturn({ customerId: user.id, ...parsed.data });
+  } catch (e) {
+    return { error: e instanceof OrderError ? e.message : "Could not send the request. Please try again." };
+  }
+  revalidatePath(`/account/orders/${parsed.data.number}`);
+  revalidatePath("/account/orders");
+  return { ok: true };
+}
+
+/** Seller (own orders) or admin moves a return one step: approve / reject / receive / refund (admin). */
+export async function decideReturnAction(_prev: OrderActionState | undefined, formData: FormData): Promise<OrderActionState> {
+  let user;
+  try {
+    user = await assertRole(["SELLER", "ADMIN"]);
+  } catch (e) {
+    return { error: e instanceof AuthError ? e.message : "Not allowed" };
+  }
+  const raw = Object.fromEntries(formData);
+  const parsed = returnDecisionSchema.safeParse({ ...raw, note: raw.note || undefined, refund: raw.refund || undefined, restock: raw.restock || undefined });
+  if (!parsed.success) return { error: "Please check the highlighted fields.", fields: firstErrors(parsed.error.flatten().fieldErrors) };
+  const d = parsed.data;
+  try {
+    await decideReturn({
+      actor: { id: user.id, role: user.role, sellerId: user.seller?.id },
+      returnId: d.returnId,
+      action: d.action,
+      note: d.note,
+      restock: d.restock === "on",
+      refundCents: d.refund,
+    });
+  } catch (e) {
+    return { error: e instanceof OrderError ? e.message : "Could not update the return. Please try again." };
+  }
+  for (const p of ["/seller", "/seller/returns", "/seller/orders", "/admin", "/admin/returns", "/admin/orders"]) revalidatePath(p, "layout");
   return { ok: true };
 }

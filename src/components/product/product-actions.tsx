@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, ShoppingCart, Check } from "lucide-react";
+import { Heart, ShoppingCart, Check } from "@/components/icons";
 import { useStore } from "@/components/cart/store-provider";
 import { cn } from "@/lib/utils";
 

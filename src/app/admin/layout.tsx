@@ -1,4 +1,4 @@
-import { Boxes, Car, ClipboardList, FileText, LayoutDashboard, Settings, Star, Store, Tags, Undo2, Users } from "lucide-react";
+import { Boxes, Car, ClipboardList, FileText, LayoutDashboard, Settings, Star, Store, Tags, Undo2, Users } from "@/components/icons";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { requireRole } from "@/server/auth/session";
 

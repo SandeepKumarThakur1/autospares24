@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Lock, Car, ShieldCheck, Truck, Search, MousePointerClick, PackageCheck } from "lucide-react";
+import { ArrowRight, BadgeCheck, Lock, Car, ShieldCheck, Truck, Search, MousePointerClick, PackageCheck } from "@/components/icons";
 import { VehicleSelector } from "@/components/vehicle/vehicle-selector";
 import { ProductCard } from "@/components/product/product-card";
 import { CategoryIcon } from "@/components/product/category-icon";
+import { BrakeDrawing } from "@/components/graphics/brake-drawing";
 import { ButtonLink } from "@/components/ui/button";
 import { selectVehicleFromForm } from "@/server/actions/vehicle";
 import { getCurrentVehicle } from "@/server/current-vehicle";
@@ -30,22 +31,22 @@ export default async function HomePage() {
     <>
       {/* ── Hero ───────────────────────────────── */}
       <section className="grid-lines relative overflow-hidden bg-ink-900 text-white">
-        <div className="pointer-events-none absolute -top-40 -right-40 size-[560px] rounded-full border-[40px] border-white/[0.03]" />
-        <div className="pointer-events-none absolute -top-16 -right-16 size-[320px] rounded-full border border-white/[0.06]" />
-        <div className="container-page relative grid gap-10 py-14 lg:grid-cols-[1.35fr_1fr] lg:py-20">
+        <BrakeDrawing className="pointer-events-none absolute -top-24 -right-40 hidden w-[680px] text-white/70 md:block lg:-right-24" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-2/3 bg-gradient-to-r from-ink-900 via-ink-900/95 to-transparent" />
+        <div className="container-page relative grid gap-10 py-16 lg:grid-cols-[1.35fr_1fr] lg:py-20">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-semibold tracking-wide text-accent-500 ring-1 ring-white/10">
-              CAR PARTS ONLINE · OPEN 24/7
+            <p className="eyebrow flex items-center gap-3 text-accent-500">
+              <span className="h-px w-8 bg-accent-600" /> Car parts online · open 24/7
             </p>
-            <h1 className="mt-5 max-w-2xl text-4xl leading-[1.08] font-extrabold tracking-tight md:text-[56px]">
+            <h1 className="mt-5 max-w-2xl text-[44px] leading-[0.98] font-extrabold md:text-[72px]">
               Find the right part <span className="text-accent-500">for your vehicle.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg text-ink-300">
+            <p className="mt-6 max-w-lg text-lg leading-relaxed text-ink-300">
               {stats.products.toLocaleString("en")} parts from {stats.sellers} verified sellers, matched to your exact make, model, generation and engine.
             </p>
           </div>
-          <div className="hidden self-end rounded-2xl bg-white/[0.04] p-6 ring-1 ring-white/10 lg:block">
-            <p className="text-xs font-semibold tracking-wider text-ink-400 uppercase">How fit-check works</p>
+          <div className="hidden self-end rounded-md bg-ink-900/80 p-6 ring-1 ring-white/15 backdrop-blur lg:block">
+            <p className="eyebrow text-ink-400">How fit-check works</p>
             {example && (
               <>
                 <div className="mt-4 flex flex-wrap items-center gap-1.5 text-sm">
@@ -56,7 +57,7 @@ export default async function HomePage() {
                     </span>
                   ))}
                 </div>
-                <div className="mt-5 flex items-center gap-4 rounded-xl bg-white p-4 text-ink-900">
+                <div className="mt-5 flex items-center gap-4 rounded-md bg-white p-4 text-ink-900">
                   <span className="grid size-11 place-items-center rounded-lg bg-ok-50 text-ok-600"><BadgeCheck className="size-6" /></span>
                   <div>
                     <p className="text-2xl font-extrabold">{exampleCount} parts</p>
@@ -83,7 +84,7 @@ export default async function HomePage() {
       </section>
 
       {/* ── Popular vehicles ──────────────────── */}
-      <section className="container-page py-14">
+      <section className="container-page py-16">
         <SectionHead title="Popular vehicles" sub="One click to see every part that fits." />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {popular.map((v) => (
@@ -106,7 +107,7 @@ export default async function HomePage() {
 
       {/* ── Makes ─────────────────────────────── */}
       <section className="border-y border-ink-200 bg-white">
-        <div className="container-page py-14">
+        <div className="container-page py-16">
           <SectionHead title="Search by make" />
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-10">
             {popularMakes.map((m) => (
@@ -135,12 +136,12 @@ export default async function HomePage() {
       </section>
 
       {/* ── Categories ────────────────────────── */}
-      <section className="container-page py-14">
+      <section className="container-page py-16">
         <SectionHead title="Search by category" link={{ href: "/parts", label: "All parts" }} />
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {cats.map((c) => (
             <div key={c.id} className="flex gap-4 rounded-[var(--radius-card)] bg-white p-5 ring-1 ring-ink-200 transition hover:ring-ink-300">
-              <Link href={`/parts?category=${c.slug}`} className="grid size-16 shrink-0 place-items-center rounded-xl bg-ink-50 text-ink-700 ring-1 ring-ink-100 hover:text-accent-600">
+              <Link href={`/parts?category=${c.slug}`} className="grid size-16 shrink-0 place-items-center rounded-md bg-ink-50 text-ink-700 ring-1 ring-ink-100 hover:text-accent-600">
                 <CategoryIcon icon={c.icon} className="size-8" />
               </Link>
               <div className="min-w-0">
@@ -180,7 +181,7 @@ export default async function HomePage() {
                 const I = Icon as typeof Car;
                 return (
                   <li key={i} className="flex gap-4">
-                    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-700"><I className="size-5" /></span>
+                    <span className="grid size-11 shrink-0 place-items-center rounded-md bg-accent-50 text-accent-700"><I className="size-5" /></span>
                     <div>
                       <p className="font-semibold text-ink-900">{i + 1}. {t as string}</p>
                       <p className="text-ink-500">{d as string}</p>
@@ -213,8 +214,8 @@ export default async function HomePage() {
       </section>
 
       {/* ── Sell CTA ──────────────────────────── */}
-      <section className="container-page py-14">
-        <div className="grid-lines flex flex-col items-start justify-between gap-6 rounded-2xl bg-ink-900 p-8 text-white md:flex-row md:items-center md:p-12">
+      <section className="container-page py-16">
+        <div className="grid-lines flex flex-col items-start justify-between gap-6 rounded-lg bg-ink-900 p-8 text-white md:flex-row md:items-center md:p-12">
           <div>
             <h2 className="text-2xl font-extrabold md:text-3xl">Dismantler or parts seller?</h2>
             <p className="mt-2 max-w-xl text-ink-300">List your stock with structured vehicle compatibility and reach buyers across Europe.</p>
@@ -228,10 +229,11 @@ export default async function HomePage() {
 
 function SectionHead({ title, sub, link }: { title: string; sub?: string; link?: { href: string; label: string } }) {
   return (
-    <div className="mb-6 flex items-end justify-between gap-4">
+    <div className="mb-8 flex items-end justify-between gap-4 border-b border-ink-200 pb-4">
       <div>
-        <h2 className="text-2xl font-extrabold tracking-tight text-ink-900">{title}</h2>
-        {sub && <p className="mt-1 text-ink-500">{sub}</p>}
+        <span className="mb-3 block h-1 w-10 bg-accent-600" />
+        <h2 className="text-3xl font-extrabold text-ink-900">{title}</h2>
+        {sub && <p className="mt-1.5 max-w-xl text-ink-500">{sub}</p>}
       </div>
       {link && (
         <Link href={link.href} className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-ink-900 hover:text-accent-700">

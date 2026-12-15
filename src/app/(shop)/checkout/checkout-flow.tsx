@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, CircleCheck, Clock, Lock, Truck, Package, Zap } from "lucide-react";
+import { Check, CircleCheck, CreditCard, Landmark, Lock, Truck, Package, Zap } from "@/components/icons";
 import { useStore } from "@/components/cart/store-provider";
 import { useQuote } from "@/components/cart/use-quote";
 import { OrderSummary } from "@/components/cart/order-summary";
@@ -14,7 +14,6 @@ import { formatPrice } from "@/lib/money";
 import { countryNames } from "@/data/sellers";
 import type { DeliveryMethod } from "@/server/pricing";
 import { cn } from "@/lib/utils";
-import { PAYMENT_WINDOW_MINUTES } from "@/lib/orders";
 
 const steps = ["Address", "Delivery", "Review", "Payment"] as const;
 const deliveryUi: { id: DeliveryMethod; label: string; days: string; price: number; Icon: typeof Truck }[] = [
@@ -25,26 +24,31 @@ const deliveryUi: { id: DeliveryMethod; label: string; days: string; price: numb
 
 const emptyAddress: Address = { fullName: "", email: "", phone: "", street: "", city: "", postalCode: "", country: "LT" };
 
-interface PlacedOrder {
-  paymentId: string;
-  total: number;
-  orders: { number: string; total: number; storeName: string }[];
-  demoPayment: boolean;
-}
-
-export function CheckoutFlow({ prefill, demoPayment }: { prefill: { fullName: string; email: string }; demoPayment: boolean }) {
+export function CheckoutFlow() {
   const { cart, ready, clearCart } = useStore();
   const [step, setStep] = useState(0);
-  const [address, setAddress] = useState<Address>({ ...emptyAddress, ...prefill });
+  const [address, setAddress] = useState<Address>(emptyAddress);
   const [errors, setErrors] = useState<Partial<Record<keyof Address, string>>>({});
   const [delivery, setDelivery] = useState<DeliveryMethod>("standard");
+  const [payMethod, setPayMethod] = useState<"card" | "bank">("card");
   const [placing, setPlacing] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [order, setOrder] = useState<PlacedOrder | null>(null);
+  const [order, setOrder] = useState<{ orderNumber: string; total: number } | null>(null);
   const idempotencyKey = useMemo(() => crypto.randomUUID(), []);
   const { quote } = useQuote(cart, ready, delivery);
 
-  if (order) return <OrderPlaced order={order} />;
+  if (order)
+    return (
+      <div className="mx-auto max-w-lg py-10 text-center">
+        <span className="mx-auto grid size-16 place-items-center rounded-full bg-ok-50 text-ok-600"><CircleCheck className="size-8" /></span>
+        <h1 className="mt-5 text-2xl font-extrabold text-ink-900">Order placed</h1>
+        <p className="mt-2 text-ink-600">Order number <span className="font-mono font-semibold text-ink-900">{order.orderNumber}</span> · {formatPrice(order.total)}</p>
+        <Alert tone="warn" title="Demo mode" className="mt-6 text-left">
+          Payment and order storage are not connected yet. In production, the order is created in PostgreSQL and marked paid only after the payment provider’s signed webhook confirms the payment.
+        </Alert>
+        <ButtonLink href="/parts" className="mt-6">Continue shopping</ButtonLink>
+      </div>
+    );
 
   if (ready && cart.length === 0)
     return (
@@ -76,12 +80,8 @@ export function CheckoutFlow({ prefill, demoPayment }: { prefill: { fullName: st
     });
     const data = await res.json().catch(() => ({}));
     setPlacing(false);
-    if (res.status === 401) {
-      window.location.href = "/login?next=/checkout";
-      return;
-    }
     if (!res.ok) return setServerError(data?.error?.message ?? "Something went wrong. Please try again.");
-    setOrder({ paymentId: data.paymentId, total: data.total, orders: data.orders, demoPayment: !!data.demoPayment });
+    setOrder({ orderNumber: data.orderNumber, total: data.total });
     clearCart();
   }
 
@@ -172,18 +172,17 @@ export function CheckoutFlow({ prefill, demoPayment }: { prefill: { fullName: st
           {step === 3 && (
             <div>
               <h2 className="text-lg font-bold text-ink-900">Payment</h2>
-              {demoPayment ? (
-                <Alert tone="warn" title="Test mode — no real money" className="mt-4">
-                  The payment gateway is not connected yet. Your order is saved and the parts are reserved for {PAYMENT_WINDOW_MINUTES} minutes; on the next screen you can complete a test payment.
-                </Alert>
-              ) : (
-                <Alert tone="info" title="Pay after placing the order" className="mt-4">
-                  Your order is saved and the parts are reserved for {PAYMENT_WINDOW_MINUTES} minutes while you pay.
-                </Alert>
-              )}
-              <p className="mt-4 text-sm text-ink-600">
-                By placing the order you agree to the <Link href="/help/terms" className="font-semibold text-info-600 hover:underline">terms</Link>. Each seller ships their parts separately.
-              </p>
+              <Alert tone="warn" title="Payment gateway not connected yet" className="mt-4">
+                This step shows the payment flow only. No card details are collected and no money is charged.
+              </Alert>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                {([["card", "Card payment", CreditCard], ["bank", "Bank transfer", Landmark]] as const).map(([id, label, Icon]) => (
+                  <label key={id} className={cn("flex cursor-pointer items-center gap-3 rounded-lg p-4 ring-1", payMethod === id ? "bg-accent-50 ring-2 ring-accent-600" : "ring-ink-200")}>
+                    <input type="radio" checked={payMethod === id} onChange={() => setPayMethod(id)} className="accent-accent-600" />
+                    <Icon className="size-5 text-ink-600" /> <span className="font-semibold text-ink-900">{label}</span>
+                  </label>
+                ))}
+              </div>
               {serverError && <Alert tone="danger" className="mt-4">{serverError} <Link href="/cart" className="font-semibold underline">Review cart</Link></Alert>}
               <div className="mt-6 flex gap-2">
                 <Button variant="outline" onClick={() => setStep(2)}>Back</Button>
@@ -194,64 +193,6 @@ export function CheckoutFlow({ prefill, demoPayment }: { prefill: { fullName: st
         </div>
       </div>
       <aside className="lg:sticky lg:top-40 lg:self-start">{quote && <OrderSummary quote={quote} />}</aside>
-    </div>
-  );
-}
-
-function OrderPlaced({ order }: { order: PlacedOrder }) {
-  const [paid, setPaid] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function payNow() {
-    setPaying(true);
-    setError(null);
-    const res = await fetch("/api/payments/demo", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paymentId: order.paymentId }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setPaying(false);
-    if (!res.ok) return setError(data?.error?.message ?? "Payment failed. Please try again.");
-    setPaid(true);
-  }
-
-  const many = order.orders.length > 1;
-  return (
-    <div className="mx-auto max-w-lg py-10 text-center">
-      <span className={cn("mx-auto grid size-16 place-items-center rounded-full", paid ? "bg-ok-50 text-ok-600" : "bg-warn-50 text-warn-600")}>
-        {paid ? <CircleCheck className="size-8" /> : <Clock className="size-8" />}
-      </span>
-      <h1 className="mt-5 text-2xl font-extrabold text-ink-900">{paid ? "Payment received — thank you!" : many ? "Orders placed" : "Order placed"}</h1>
-      <p className="mt-2 text-ink-600">
-        {paid
-          ? "The sellers have been notified and will prepare your parts."
-          : `Total ${formatPrice(order.total)} · waiting for payment. The parts are reserved for ${PAYMENT_WINDOW_MINUTES} minutes.`}
-      </p>
-      <ul className="mt-6 divide-y divide-ink-100 rounded-[var(--radius-card)] bg-white text-left text-sm ring-1 ring-ink-200">
-        {order.orders.map((o) => (
-          <li key={o.number} className="flex items-center justify-between gap-3 px-4 py-3">
-            <span>
-              <Link href={`/account/orders/${o.number}`} className="font-mono font-semibold text-ink-900 hover:underline">{o.number}</Link>
-              <span className="block text-ink-500">{o.storeName}</span>
-            </span>
-            <span className="font-semibold">{formatPrice(o.total)}</span>
-          </li>
-        ))}
-      </ul>
-      {many && <p className="mt-2 text-xs text-ink-500">Your cart had parts from {order.orders.length} sellers, so there is one order per seller — paid together.</p>}
-      {error && <Alert tone="danger" className="mt-4 text-left">{error}</Alert>}
-      {!paid && order.demoPayment && (
-        <>
-          <Button onClick={payNow} disabled={paying} className="mt-6 w-full"><Lock className="size-4" /> {paying ? "Processing…" : `Pay ${formatPrice(order.total)} (test payment)`}</Button>
-          <p className="mt-2 text-xs text-ink-500">Test mode: no card is charged. A real payment gateway replaces this button before launch.</p>
-        </>
-      )}
-      <div className="mt-6 flex flex-wrap justify-center gap-2">
-        <ButtonLink href="/account/orders" variant={paid ? "primary" : "outline"}>View my orders</ButtonLink>
-        <ButtonLink href="/parts" variant="outline">Continue shopping</ButtonLink>
-      </div>
     </div>
   );
 }

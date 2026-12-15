@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, MapPin } from "lucide-react";
+import { BadgeCheck, MapPin } from "@/components/icons";
 import type { ProductListItem } from "@/server/catalog";
 import { formatPrice } from "@/lib/money";
 import { conditionLabel, fuelLabel, formatKm } from "@/lib/utils";

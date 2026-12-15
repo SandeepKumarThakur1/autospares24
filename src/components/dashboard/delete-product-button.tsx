@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/components/icons";
 import { deleteProduct } from "@/server/actions/products";
 
 /** Two-step delete (no browser confirm dialog): first click asks, second click deletes. */

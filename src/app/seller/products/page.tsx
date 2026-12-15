@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Eye, EyeOff, Pencil, Plus } from "lucide-react";
+import { Eye, EyeOff, Pencil, Plus } from "@/components/icons";
 import { PageTitle, DataTable } from "@/components/dashboard/shell";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

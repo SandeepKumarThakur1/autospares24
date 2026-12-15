@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, ChevronRight, User, Heart, ShoppingCart, Store } from "lucide-react";
+import { Menu, X, ChevronRight, User, Heart, ShoppingCart, Store } from "@/components/icons";
 import { Logo } from "./logo";
 
 interface Props {

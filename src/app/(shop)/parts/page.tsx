@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, X } from "@/components/icons";
 import type { Metadata } from "next";
 import { ProductRow } from "@/components/product/product-card";
 import { AutoSubmitForm } from "@/components/parts/auto-submit-form";

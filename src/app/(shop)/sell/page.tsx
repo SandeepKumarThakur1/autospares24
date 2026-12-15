@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BadgeCheck, Car, ChartColumn, Globe, Layers, Wallet } from "lucide-react";
+import { ArrowRight, BadgeCheck, Car, ChartColumn, Globe, Layers, Wallet } from "@/components/icons";
 import { ButtonLink } from "@/components/ui/button";
 
 export const metadata: Metadata = { title: "Sell your parts" };

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X, Car, Tags, Package } from "lucide-react";
+import { Search, X, Car, Tags, Package } from "@/components/icons";
 
 interface Suggestion {
   label: string;

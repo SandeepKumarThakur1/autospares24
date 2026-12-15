@@ -4,8 +4,9 @@ import type { Metadata } from "next";
 import { requireUser } from "@/server/auth/session";
 import { customerOrder, demoPaymentsEnabled } from "@/server/orders";
 import { prisma } from "@/server/db";
-import { OrderDetail } from "@/components/orders/order-detail";
-import { CancelMyOrder, PayTestOrder } from "@/components/orders/order-actions";
+import { OrderDetail, ReturnSummary, returnNextStep } from "@/components/orders/order-detail";
+import { returnDeadline } from "@/server/returns";
+import { CancelMyOrder, PayTestOrder, RequestReturn } from "@/components/orders/order-actions";
 import { Alert } from "@/components/ui/alert";
 import { formatPrice } from "@/lib/money";
 
@@ -23,6 +24,8 @@ export default async function MyOrderPage({ params }: { params: Promise<{ number
     : [];
   const paymentTotal = siblings.reduce((s, o) => s + o.totalCents, 0);
   const unpaid = order.status === "PENDING_PAYMENT";
+  const deadline = !order.ret ? returnDeadline(order) : null;
+  const canReturn = !!deadline && deadline > new Date();
 
   return (
     <div className="container-page py-8">
@@ -40,6 +43,17 @@ export default async function MyOrderPage({ params }: { params: Promise<{ number
             <CancelMyOrder number={order.number} multi={siblings.length > 1} />
           </div>
         </Alert>
+      )}
+
+      {order.ret && (
+        <div className="mt-6">
+          <ReturnSummary ret={order.ret}><p className="text-sm text-ink-700">{returnNextStep[order.ret.status]}</p></ReturnSummary>
+        </div>
+      )}
+      {canReturn && (
+        <div className="mt-6">
+          <RequestReturn number={order.number} deadline={deadline!.toLocaleDateString("en-GB", { day: "numeric", month: "long" })} />
+        </div>
       )}
 
       <div className="mt-6">

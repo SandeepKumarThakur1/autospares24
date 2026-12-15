@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Search, Loader2 } from "lucide-react";
+import { Search, Loader2 } from "@/components/icons";
 import { selectVehicle } from "@/server/actions/vehicle";
 import { cn } from "@/lib/utils";
 
@@ -87,7 +87,7 @@ export function VehicleSelector({
   const Wrapper = onPick ? "div" : "form";
   return (
     <Wrapper onSubmit={onPick ? undefined : submit} className={className} aria-label="Select your vehicle">
-      <div className={cn(layout === "row" ? "grid gap-2 md:grid-cols-[repeat(4,1fr)_auto] md:gap-0 md:rounded-xl md:bg-white md:p-1.5 md:shadow-lift" : "grid gap-2.5")}>
+      <div className={cn(layout === "row" ? "grid gap-2 md:grid-cols-[repeat(4,1fr)_auto] md:gap-0 md:rounded-md md:bg-white md:p-1.5 md:shadow-lift" : "grid gap-2.5")}>
         {steps.map((step, i) => {
           const disabled = i > 0 && !values[i - 1];
           return (

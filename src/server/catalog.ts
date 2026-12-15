@@ -299,7 +299,7 @@ export async function searchProducts(params: SearchParams) {
   if (params.gearbox?.length) and.push({ donorGearbox: { in: params.gearbox as Prisma.EnumGearboxNullableFilter["in"] } });
   if (params.minPrice != null) and.push({ priceCents: { gte: params.minPrice * 100 } });
   if (params.maxPrice != null) and.push({ priceCents: { lte: params.maxPrice * 100 } });
-  if (params.inStock) and.push({ inventory: { quantity: { gt: prisma.inventory.fields.reserved } } }); // available = quantity − reserved
+  if (params.inStock) and.push({ inventory: { quantity: { gt: 0 } } });
   if (params.warranty) and.push({ warrantyMonths: { gt: 0 } });
 
   const where: Prisma.ProductWhereInput = { AND: and };

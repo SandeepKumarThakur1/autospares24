@@ -1,4 +1,4 @@
-import { Info, TriangleAlert, CircleCheck } from "lucide-react";
+import { Info, TriangleAlert, CircleCheck } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type Tone = "info" | "warn" | "ok" | "danger";

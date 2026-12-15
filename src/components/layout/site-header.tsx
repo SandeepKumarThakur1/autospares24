@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShieldCheck, Truck, RotateCcw, Clock } from "lucide-react";
+import { ShieldCheck, Truck, RotateCcw, Clock } from "@/components/icons";
 import { Logo } from "./logo";
 import { SearchBox } from "./search-box";
 import { HeaderActions } from "./header-actions";

@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ImagePlus, Loader2, Star, Trash2, X } from "lucide-react";
+import { ImagePlus, Loader2, Star, Trash2, X } from "@/components/icons";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";

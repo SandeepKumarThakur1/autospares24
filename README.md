@@ -114,9 +114,7 @@ npm run dev
 Open **http://localhost:3000**.
 
 **Try the core flow:** on the home page pick **BMW → 3 Series → F30 → 320d** →
-*Find compatible parts* → open a part → *Add to cart* → *Checkout* (sign in as the demo customer) →
-*Place order* → *Pay (test payment)*. Then sign in as the seller to process and ship it — see
-[Checkout & orders](#checkout--orders) below.
+*Find compatible parts* → open a part → *Add to cart* → *Checkout*.
 
 ### Demo logins (created by `npm run db:seed`)
 
@@ -183,8 +181,6 @@ Defined in `.env` (copy from `.env.example`). **Never commit `.env`.**
 | `DATABASE_URL` | Yes | `postgresql://autospares24:autospares24@localhost:5432/autospares24` | PostgreSQL connection |
 | `SESSION_SECRET` | Yes in production | 64 random hex characters | Signs login session cookies. Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `NEXT_PUBLIC_SITE_URL` | No | `http://localhost:3000` | Public site URL for metadata |
-| `PAYMENT_PROVIDER` | No | `demo` | `demo` until a gateway is connected: orders are saved and a *test payment* button confirms them |
-| `ALLOW_DEMO_PAYMENTS` | No | `false` | Test payments are always off in production; set `true` only on a staging site |
 
 Planned for later stages (commented out in `.env.example`): payment gateway keys, object-storage keys.
 
@@ -228,7 +224,6 @@ autospares24/
 │   │   ├── product/           # Cards, rows, gallery, compatibility badge
 │   │   ├── parts/             # Filter form, part-request form
 │   │   ├── cart/              # Cart/wishlist store, quote hook, order summary
-│   │   ├── orders/            # Order detail, progress bar, status tabs, order action buttons
 │   │   └── dashboard/         # Seller/admin shell, tables, stat cards
 │   ├── proxy.ts               # Early redirect for /account, /seller, /admin (Next 16 "middleware")
 │   ├── server/                # Server-only code (never sent to the browser)
@@ -236,12 +231,11 @@ autospares24/
 │   │   ├── auth/              # Sessions, getCurrentUser, requireRole, rate limiting
 │   │   ├── catalog.ts         # Data-access layer for the catalogue
 │   │   ├── pricing.ts         # Server-side cart pricing
-│   │   ├── orders.ts          # Checkout transaction, stock reservation, payment confirm, fulfilment
 │   │   ├── current-vehicle.ts # Reads the selected vehicle from the cookie
 │   │   ├── dashboard.ts       # Seller/admin dashboard queries
-│   │   └── actions/           # Server actions: auth, admin, products, orders, vehicle
-│   ├── data/                  # Seed source data + info-page text
-│   └── lib/                   # Shared helpers: utils, money, validation (Zod), order statuses
+│   │   └── actions/           # Server actions: auth (login/signup/logout), admin, vehicle
+│   ├── data/                  # Seed source data + demo orders + info-page text
+│   └── lib/                   # Shared helpers: utils, money, validation (Zod)
 ├── docker-compose.yml         # Local PostgreSQL
 ├── .env.example               # Environment template
 └── package.json
@@ -310,43 +304,6 @@ Key principles:
   `/admin/sellers`. Products of non-approved sellers are hidden from customers.
 - **Login rate limit:** 5 attempts per email + IP per 15 minutes (in-memory; use Redis when scaling out).
 - **Audit log:** registrations and seller decisions are written to `AuditLog` (`/admin/audit-logs`).
-
-### Checkout & orders
-
-All order logic is in `src/server/orders.ts`.
-
-```
-Cart (browser) ──POST /api/checkout──► placeOrders()  — one database transaction:
-                                         1. re-check prices (must match the cart)
-                                         2. reserve stock: reserved += qty  (only if quantity − reserved ≥ qty)
-                                         3. create 1 Payment (PENDING)
-                                         4. create 1 Order per seller (PENDING_PAYMENT, prices frozen in OrderItem)
-                          payment ──► confirmPayment()  — stock taken (quantity −= qty, reserved −= qty),
-                                         orders → PAYMENT_CONFIRMED, payment → SUCCEEDED
-        no payment in 30 min / cancel ──► cancelPayment()   — reservation released, orders → CANCELLED
-                           seller ──► advanceOrder()    — PROCESSING → SHIPPED (carrier + tracking) → DELIVERED
-```
-
-- **Sign-in required.** Orders belong to an account (history, tracking, returns). The cart stays in the browser while the customer signs in.
-- **Idempotent.** The checkout page sends a random `idempotencyKey`; sending it again (double click, retry) returns the same orders.
-- **No overselling.** Stock is reserved with a conditional SQL update, so two buyers can't both get the last unit.
-- **Race-safe status changes.** Every change uses `WHERE status = <expected>` — e.g. a late payment can't revive an expired order.
-- **Service fee** is split across the sellers' orders in proportion to their subtotals; delivery is charged per seller. VAT is included in prices.
-- **Expiry.** Unpaid orders are released after `PAYMENT_WINDOW_MINUTES` (30, `src/lib/orders.ts`). `releaseExpiredOrders()` runs on checkout and when order lists open; in production also call it from a scheduled job.
-- **Test payment.** Until a gateway is connected, `POST /api/payments/demo` calls `confirmPayment()` — the same function the signed payment webhook will call in the payments stage. Disabled in production.
-- **Seller stock.** A seller can't set stock below the units reserved in unpaid orders. Customers see *available* stock (`quantity − reserved`).
-- **Audit log.** `order.create`, `payment.succeeded`, `order.processing / shipped / delivered`, `order.cancelled.*` are written to `AuditLog` and shown on the admin order page.
-
-**Test the order flow** (after `npm run db:seed`; keep each role in its own browser window / Incognito):
-
-1. Signed out, add a part to the cart → *Checkout* → you are asked to sign in. Sign in as `customer@autospares24.com` → back on checkout, name and email are pre-filled.
-2. Add parts from **two sellers**, fill the address → *Place order* → two order numbers, one payment, status *Waiting for payment*.
-3. Click *Pay (test payment)* → *Payment received*. On **My account → My orders** both orders show **Paid**.
-4. Sign in as `seller@autospares24.com` → **Orders** → open the new order → *Start processing* → *Mark as shipped* (empty carrier/tracking shows errors) → *Mark as delivered*.
-5. As the customer, open the order: progress bar is complete and the carrier + tracking number are shown.
-6. Place another order but don't pay → open it → *Cancel order* → **Cancelled**, stock is back.
-7. Sign in as admin → **Orders** → search by order number or store, filter by status → open an order to see its payment and history.
-8. A part with stock 1: the second buyer gets "no longer available"; a seller can't buy their own parts.
 
 ### Product photos (storage)
 
@@ -446,8 +403,7 @@ npx prisma migrate dev --name add_product_weight
 `npm run db:seed` loads the deterministic demo catalogue from `src/data/`:
 32 makes, 77 variants, 36 categories, 7 fictional sellers (5 approved, 2 pending)
 and 199 products with compatibility links. Products of pending sellers are hidden
-from customers by design. It also creates 3 past orders (paid, shipped, delivered) for the
-demo customer from Northline Auto Recycling, so the order screens are not empty.
+from customers by design.
 
 ---
 
@@ -461,18 +417,15 @@ demo customer from Northline Auto Recycling, so the order screens are not empty.
 | `/parts` | Search & listing: text / part-number / OEM search, category tree, filters, sorting, pagination |
 | `/parts/[slug]` | Product: gallery, fit indicator, compatible vehicles, specs, donor vehicle, seller |
 | `/cart` | Cart grouped by seller, server-calculated totals |
-| `/checkout` | Address → Delivery → Review → Place order → Pay (signed-in users) |
+| `/checkout` | Address → Delivery → Review → Payment → Confirmation |
 | `/wishlist` | Saved parts |
 | `/login`, `/register` | Sign in / create account (private buyer or business seller) |
-| `/account` | My account (any signed-in user) with the latest orders |
-| `/account/orders`, `/account/orders/[number]` | Order history; order detail with progress, tracking, pay / cancel unpaid order |
+| `/account` | My account (any signed-in user) |
 | `/help/[slug]` | about, contacts, delivery, payment, returns-warranty, faq, terms, privacy |
 | `/sell` | Seller landing page |
-| `/seller`, `/seller/products`, `/seller/products/new`, `/seller/products/[id]/edit` | Seller portal (SELLER only) |
-| `/seller/orders`, `/seller/orders/[id]` | Seller orders with status filter; fulfilment: process → ship (tracking) → delivered |
+| `/seller`, `/seller/products`, `/seller/products/new`, `/seller/products/[id]/edit`, `/seller/orders` | Seller portal (SELLER only) |
 | `/uploads/...` | Serves locally stored product photos |
-| `/admin`, `/admin/sellers`, `/admin/vehicles`, `/admin/audit-logs` | Admin dashboard (ADMIN only) |
-| `/admin/orders`, `/admin/orders/[id]` | All orders with search + status filter; detail with payment, history, cancel unpaid |
+| `/admin`, `/admin/sellers`, `/admin/orders`, `/admin/vehicles`, `/admin/audit-logs` | Admin dashboard (ADMIN only) |
 
 ### API
 
@@ -487,8 +440,7 @@ All responses are JSON. Errors use one shape: `{ "error": { "code", "message", "
 | GET | `/api/search/suggest?q=` | Header search suggestions |
 | GET | `/api/products?ids=a,b` | Products by ID (wishlist) |
 | POST | `/api/cart/quote` | `{ items: [{productId, qty}], delivery? }` → server-priced cart |
-| POST | `/api/checkout` | Sign-in required. Creates the orders (reserves stock, one order per seller). Same idempotency key → same result |
-| POST | `/api/payments/demo` | `{ paymentId }` → test payment for your own order (development only; replaced by the gateway webhook) |
+| POST | `/api/checkout` | Validated checkout with idempotency key (demo mode, see below) |
 | POST | `/api/part-requests` | "Can't find your part" request (demo mode) |
 
 ---
@@ -525,16 +477,15 @@ All responses are JSON. Errors use one shape: `{ "error": { "code", "message", "
 | Product page | ✅ PostgreSQL |
 | Cart pricing (server-side) | ✅ PostgreSQL |
 | Cart & wishlist storage | 🟡 Browser localStorage (moves to DB for signed-in users) |
-| Checkout | ✅ PostgreSQL — stock reserved in a transaction, one order per seller, frozen prices, idempotent |
+| Checkout | 🟡 Demo mode — validated, but no payment and order not saved |
 | Login / register / logout | ✅ PostgreSQL, bcrypt, signed session cookie |
 | Roles & protected areas | ✅ CUSTOMER / SELLER / ADMIN, proxy + server-side checks |
-| My account | ✅ Profile, vehicle, order history and order detail (pay / cancel unpaid) |
+| My account | ✅ Profile, vehicle, links (order history comes with real checkout) |
 | Seller products | ✅ Create, edit, hide/show, delete — with photos and compatible vehicles; owner-only |
 | Product photos | ✅ Uploaded, validated (JPG/PNG/WebP ≤ 5 MB, max 12), stored locally in `storage/uploads` — switch to R2/S3 for production |
-| Seller orders | ✅ Real orders; process → ship with tracking → delivered (audit-logged) |
-| Admin dashboard | ✅ Seller approve/reject/suspend + audit log; real counts, revenue and orders (search, filter, cancel unpaid) |
-| Payments | 🟡 Test payment only (`PAYMENT_PROVIDER=demo`). Real gateway needs the Stripe/Razorpay account |
-| Returns, reviews | ⏳ Tables exist; screens not built yet |
+| Seller orders | 🟡 Demo data until checkout saves real orders |
+| Admin dashboard | 🟡 Seller approve/reject/suspend saved + audit log; counts, vehicles from DB; orders are demo data |
+| Payments | ⏳ Not started (needs the gateway account) |
 
 ---
 
@@ -544,10 +495,10 @@ All responses are JSON. Errors use one shape: `{ "error": { "code", "message", "
 |---|---|---|
 | 1 | ~~Connect PostgreSQL~~ | ✅ Done |
 | 2 | ~~Login & roles~~ | ✅ Done |
-| 3 | Real checkout | ✅ Orders, reservation, idempotency, order history, seller fulfilment. Remaining: returns, reviews, cart saved to DB for signed-in users, order e-mails |
+| 3 | Real checkout | Transaction: reserve stock, one order per seller, frozen prices, idempotency; customer order history, returns, reviews |
 | 4 | Seller portal | ✅ Products + photos + compatibility saved. Remaining: R2/S3 storage adapter, inventory screen, store profile, fulfilment status |
 | 5 | Admin | Seller approval, categories, vehicles + CSV import, returns, review moderation, audit log |
-| 6 | Payments | Stripe or Razorpay: create the gateway payment in `placeOrders`, call `confirmPayment()` from the signed webhook (store event ids in `WebhookEvent`), scheduled `releaseExpiredOrders()` |
+| 6 | Payments | Stripe or Razorpay, signed webhooks, orders marked paid only by webhook |
 | 7 | Launch | E2E tests (Playwright), security review, Vercel + managed PostgreSQL, monitoring |
 
 **Phase 2 (after MVP):** VIN lookup, advanced search engine, automated seller payouts,
@@ -568,8 +519,6 @@ recommendations, carrier integrations, multi-country / multi-currency, advanced 
 | Photo upload fails with “Body exceeded” | Photos must be ≤ 5 MB each; total upload ≤ 64 MB |
 | Uploaded photos missing after moving the project | Copy the `storage/` folder too (it is not in Git) |
 | Can't log in with demo accounts | Run `npm run db:seed` again (it sets the demo passwords) |
-| Checkout says "Some items changed in price or stock" | Another order reserved the last unit, or the seller changed the price — open the cart to see the updated lines |
-| "Pay (test payment)" button missing | `PAYMENT_PROVIDER` is set to something other than `demo`, or the site runs in production mode |
 | Redirected to `/login` from `/seller` or `/admin` | Sign in with an account that has that role |
 | Changed `schema.prisma` but types are wrong | Run `npm run db:migrate` (it also regenerates the client) |
 | `Port 3000 is in use` | Use the URL shown in the terminal (e.g. `:3001`) or stop the other process |

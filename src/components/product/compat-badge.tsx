@@ -1,4 +1,4 @@
-import { CircleCheck, CircleHelp, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleHelp, TriangleAlert } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 /** Clear visual compatibility indicator against the selected vehicle. */

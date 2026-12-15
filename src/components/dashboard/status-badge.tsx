@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { orderStatusLabel, type OrderStatus } from "@/lib/orders";
+import { orderStatusLabel, type OrderStatus } from "@/data/orders";
 
 const tone: Record<OrderStatus, "neutral" | "accent" | "ok" | "info" | "warn" | "danger"> = {
   PENDING_PAYMENT: "warn", PAYMENT_CONFIRMED: "info", PROCESSING: "accent", SHIPPED: "info",

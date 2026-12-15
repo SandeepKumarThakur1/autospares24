@@ -1,11 +1,14 @@
 import "server-only";
 import { prisma } from "./db";
-import { getProductsByIds } from "./catalog";
-import { orderStats } from "./orders";
+import { orders as demoOrders } from "@/data/orders";
+import { getProductsByIds, getSellers } from "./catalog";
 
-// Dashboard queries — everything comes from PostgreSQL.
-// Every seller query is scoped by the sellerId from the authenticated
-// session (requireSeller) — never from the request.
+// Dashboard queries. Products, stock and sellers come from PostgreSQL.
+// Orders are still demo data until checkout writes real orders (stage 3).
+// In production every seller query is scoped by the sellerId from the
+// authenticated session (requireSeller) — never from the request.
+
+const PAID = ["PAYMENT_CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED"];
 
 export async function sellerOverview(sellerId: string) {
   const [totalProducts, activeProducts, stock] = await prisma.$transaction([
@@ -13,20 +16,28 @@ export async function sellerOverview(sellerId: string) {
     prisma.product.count({ where: { sellerId, status: "ACTIVE", inventory: { quantity: { gt: 0 } } } }),
     prisma.inventory.aggregate({ where: { product: { sellerId } }, _sum: { quantity: true } }),
   ]);
-  const o = await orderStats({ sellerId });
+  const myOrders = demoOrders.filter((o) => o.sellerId === sellerId);
   return {
     totalProducts,
     activeProducts,
     unitsInStock: stock._sum.quantity ?? 0,
-    orders: o.orders,
-    pending: o.toFulfil,
-    revenue: o.revenue,
+    orders: myOrders.length,
+    pending: myOrders.filter((o) => ["PAYMENT_CONFIRMED", "PROCESSING"].includes(o.status)).length,
+    revenue: myOrders.filter((o) => PAID.includes(o.status)).reduce((s, o) => s + o.totalCents, 0),
   };
 }
 
 export async function sellerProducts(sellerId: string) {
   const ids = await prisma.product.findMany({ where: { sellerId }, select: { id: true }, orderBy: { createdAt: "desc" } });
   return getProductsByIds(ids.map((p) => p.id));
+}
+
+export async function ordersWithProducts(filter?: (o: (typeof demoOrders)[number]) => boolean) {
+  const list = filter ? demoOrders.filter(filter) : demoOrders;
+  const [prods, sellers] = await Promise.all([getProductsByIds(list.map((o) => o.productId)), getSellers()]);
+  return list
+    .map((o) => ({ ...o, product: prods.find((p) => p.id === o.productId), seller: sellers.find((s) => s.id === o.sellerId) }))
+    .filter((o): o is typeof o & { product: NonNullable<typeof o.product>; seller: NonNullable<typeof o.seller> } => !!o.product && !!o.seller);
 }
 
 export async function adminOverview() {
@@ -36,8 +47,15 @@ export async function adminOverview() {
     prisma.seller.count({ where: { status: "PENDING" } }),
     prisma.product.count(),
   ]);
-  const o = await orderStats();
-  return { customers, sellers, pendingSellers, products, orders: o.orders, toFulfil: o.toFulfil, revenue: o.revenue, pendingReturns: o.pendingReturns };
+  return {
+    customers,
+    sellers,
+    pendingSellers,
+    products,
+    orders: demoOrders.length,
+    revenue: demoOrders.filter((o) => PAID.includes(o.status)).reduce((s, o) => s + o.totalCents, 0),
+    pendingReturns: demoOrders.filter((o) => o.status === "RETURNED").length,
+  };
 }
 
 export async function sellersForAdmin() {
